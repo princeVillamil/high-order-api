@@ -7,6 +7,7 @@ import { checkDatabaseHealth } from "../db/pool.js";
 import { requestIdMiddleware } from "./middleware/requestId.js";
 import { createApiKeyMiddleware } from "./middleware/apiKey.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { createProductsRouter } from "../modules/products/routes.js";
 
 export type HealthCheckFn = () => Promise<boolean>
 
@@ -35,7 +36,7 @@ export function createApp(appLogger: Logger = logger, checkDb: HealthCheckFn = c
   })
   const requireApiKey = createApiKeyMiddleware()
   app.use("/v1", requireApiKey)
-
+  app.use("/v1/products", createProductsRouter());
   app.use(errorHandler)
 
   return app;

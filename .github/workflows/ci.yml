@@ -9,6 +9,29 @@ jobs:
   verify:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: order_api
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d order_api"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      PORT: "3000"
+      LOG_LEVEL: silent
+      API_KEY: test-api-key
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/order_api
+      REDIS_URL: redis://localhost:6379
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,5 +51,8 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Run unit and smoke tests
+      - name: Run migrations
+        run: npm run migrate:up
+
+      - name: Run tests
         run: npm test

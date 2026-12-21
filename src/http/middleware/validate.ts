@@ -27,6 +27,15 @@ export function validate(schemas: RequestSchema){
             if(!result.success){
                 details.push(...formatIssues("body", result.error.issues))
             } else{
+                req.body = result.data
+            }
+        }
+
+        if(schemas.params){
+            const result = schemas.params.safeParse(req.params)
+            if(!result.success){
+                details.push(...formatIssues("params", result.error.issues))
+            }else{
                 res.locals.params = result.data
             }
         }
@@ -35,7 +44,8 @@ export function validate(schemas: RequestSchema){
             const result = schemas.query.safeParse(req.query)
             if(!result.success){
                 details.push(...formatIssues("query", result.error.issues))
-
+            }else{
+                res.locals.query = result.data
             }
         }
 

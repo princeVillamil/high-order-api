@@ -23,7 +23,7 @@ export class ValidationError extends AppError{
 }
 
 export class UnauthorizedError extends AppError{
-    constructor(message = 'Unautherized'){
+    constructor(message = 'Unauthorized'){
         super(401, "UNAUTHORIZED", message)
     }
 }
