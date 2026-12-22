@@ -5,8 +5,8 @@ export const ORDER_STATUSES = [
     "payment_pending",
     "paid",
     "failed",
-    "cancelled"
-]
+    "cancelled",
+] as const;
 
 export const orderStatusSchema = z.enum(ORDER_STATUSES)
 
@@ -14,14 +14,14 @@ export const orderItemInputSchema = z.object({
     productId: z.uuid("productId must be a valid UUID"),
     quantity: z.number()
     .int("quantity must be an integer")
-    .positive("wuantity must be greater than 0")
+    .positive("quantity must be greater than 0")
     .max(1000, "quantity must be at most 1000")
 })
 
 export const createOrderSchema = z.object({
     items: z.array(orderItemInputSchema)
     .min(1, "Order must contain at least one item")
-    .max(50, "Order connot contain more than 50 line items")
+    .max(50, "Order can not contain more than 50 line items")
 }).superRefine((data,ctx)=>{
     const seen = new Set<string>()
 
@@ -39,7 +39,7 @@ export const createOrderSchema = z.object({
 })
 
 export const orderIdParamSchema = z.object({
-    id: z.uuid("Order id must be a vallid UUID")
+    id: z.uuid("Order id must be a valid UUID")
 })
 
 export const idempotencyHeaderSchema = z.string()
