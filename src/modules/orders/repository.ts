@@ -2,31 +2,7 @@ import { pool } from "../../db/pool.js";
 import type pg from "pg";
 import { ConflictError, NotFoundError } from "../../http/errors.js";
 import type { OrderItemInput, OrderStatus } from "./schemas.js";
-import type { UUID } from "node:crypto";
 
-
-// CREATE TABLE orders (
-//     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-//     status TEXT NOT NULL CHECK (status IN ('pending', 'payment_pending', 'paid', 'failed', 'cancelled')),
-//     total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
-//     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-//     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-// );
-// CREATE TABLE order_items (
-//     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-//     order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-//     product_id UUID NOT NULL REFERENCES products(id),
-//     quantity INTEGER NOT NULL CHECK (quantity > 0),
-//     unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents >= 0)
-// );
-
-// CREATE TABLE idempotency_keys (
-//     key TEXT PRIMARY KEY,
-//     request_hash TEXT NOT NULL,
-//     status_code INTEGER,
-//     response_body JSONB,
-//     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-// );
 
 export interface OrderRow{
     id: string;
@@ -123,7 +99,7 @@ export async function claimIdempotencyKey(
     }
 }
 
-// Atomically decrements stock only if enough unit remain
+// Atomically decrements stock only if enough units remain
 export async function decrementProductStock(
     client: pg.PoolClient,
     productId: string,
@@ -131,7 +107,7 @@ export async function decrementProductStock(
 ): Promise<DecrementedProductRow>{
     const updated = await client.query<DecrementedProductRow>(
         `UPDATE products
-        SET stock = stock -1, updated_at = now()
+        SET stock = stock - $1, updated_at = now()
         WHERE id = $2 AND stock >= $1
         RETURNING id, price_cents, stock
         `, [quantity, productId])
@@ -147,7 +123,7 @@ export async function decrementProductStock(
     if(!exists.rows[0]){
         throw new NotFoundError(`Product '${productId}' not found`)
     }
-    throw new ConflictError("Insufficient stock for product")
+    throw new ConflictError(`Insufficient stock for product '${productId}'`)
 }
 
 export async function insertOrder(
@@ -167,12 +143,12 @@ export async function insertOrder(
     return result.rows[0]
 }
 
-export async function inertOrderItems(
+export async function insertOrderItems(
     client: pg.PoolClient,
     orderId: string,
     items: readonly NewOrderItem[]
 ): Promise<OrderItemRow[]>{
-    if(items.length == 0){
+    if(items.length === 0){
         return []
     }
     const valuePlaceholder: string[] = []
@@ -195,7 +171,7 @@ export async function inertOrderItems(
 export async function saveIdempotencyResponse(
     client: pg.PoolClient,
     key: string,
-    statusCode: string,
+    statusCode: number,
     responseBody: unknown
 ): Promise<void>{
     await client.query(
@@ -222,7 +198,8 @@ export async function findOrderById(
     const itemsResult = await pool.query<OrderItemRow>(
         `SELECT id, order_id, product_id, quantity, unit_price_cents
         FROM order_items
-        WHERE order_id = $1`,
+        WHERE order_id = $1
+        ORDER BY product_id ASC`,
         [id]
     )
     return {order, items: itemsResult.rows}
